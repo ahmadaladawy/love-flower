@@ -2,21 +2,30 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Love Flower</title>
+<title>For Nada</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
   html, body { margin:0; height:100%; background:#07040a; overflow:hidden; }
   body { background: radial-gradient(circle at 50% 50%, #3a0f26, #07040a 70%); }
   canvas { display:block; width:100%; height:100%; }
-  button { position:fixed; left:50%; transform:translateX(-50%); bottom:16px;
+  button { position:fixed; right:14px; top:14px;
     background:rgba(255,255,255,.1); color:#f3c6dc; border:1px solid rgba(255,255,255,.25);
-    border-radius:20px; padding:8px 18px; font:14px Georgia, serif; }
+    border-radius:20px; padding:6px 14px; font:13px Georgia, serif; }
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
 <button id="replay">Replay</button>
 <script>
+// ====== EDIT THESE IF YOU WANT ======
+const HER_NAME = "Nada";
+const MESSAGE = [
+  "Every word becomes a petal.",
+  "Every line makes love bloom.",
+  "I love you, " + HER_NAME + "."
+];
+// ====================================
+
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
 let W, H, dpr, start = performance.now();
 function resize(){
@@ -36,9 +45,7 @@ function arcText(text, r, a0, font, color, dir = 1){
   const n = text.length;
   for (let i = 0; i < n; i++){
     const a = a0 + dir * (i - (n-1)/2) * (ctx.measureText('M').width * 0.62 / r);
-    ctx.save();
-    ctx.rotate(a);
-    ctx.translate(0, -r);
+    ctx.save(); ctx.rotate(a); ctx.translate(0, -r);
     if (dir < 0) ctx.rotate(Math.PI);
     ctx.fillText(text[i], 0, 0);
     ctx.restore();
@@ -46,8 +53,7 @@ function arcText(text, r, a0, font, color, dir = 1){
 }
 
 function petal(x, y, a, len, wid, label, hue, alpha){
-  ctx.save();
-  ctx.translate(x, y); ctx.rotate(a);
+  ctx.save(); ctx.translate(x, y); ctx.rotate(a);
   ctx.beginPath(); ctx.ellipse(0, 0, len, wid, 0, 0, Math.PI*2);
   ctx.fillStyle = `hsla(${hue},60%,75%,${0.16*alpha})`; ctx.fill();
   ctx.strokeStyle = `hsla(${hue},70%,85%,${0.5*alpha})`; ctx.lineWidth = 1; ctx.stroke();
@@ -62,23 +68,37 @@ function petal(x, y, a, len, wid, label, hue, alpha){
 const radii = [55, 100, 150, 205, 260, 315];
 const hues  = [330, 320, 340, 310, 290, 270];
 const rotationSpeed = 0.08, glow = 0.85;
+const INTRO = 3;        // seconds her name shows alone
+const TYPE_AT = 10;     // when the message starts typing
 
 function frame(now){
   const t = (now - start) / 1000;
-  const bloom = ease(Math.min(1, t / 6));
-  const phase = t * 2;
-  const scale = 1 + 0.03 * Math.sin(phase);
+  const bloom = t < INTRO ? 0 : ease(Math.min(1, (t - INTRO) / 6));
+  const scale = 1 + 0.03 * Math.sin(t * 2);
   const angle = t * rotationSpeed;
   const u = Math.min(W, H) / 760 * scale;
 
   ctx.clearRect(0, 0, W, H);
   ctx.save(); ctx.translate(W/2, H/2);
 
+  // intro: her name fades in, then out
+  if (t < INTRO + 1.5){
+    const a = t < 1.5 ? t / 1.5 : t < INTRO ? 1 : Math.max(0, 1 - (t - INTRO) / 1.5);
+    ctx.font = `${70*u}px Georgia, serif`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.shadowColor = 'rgba(255,120,190,0.9)'; ctx.shadowBlur = 30;
+    ctx.fillStyle = `rgba(255,225,240,${a})`;
+    ctx.fillText(HER_NAME, 0, 0);
+    ctx.shadowBlur = 0;
+  }
+
+  // glow
   const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 360*u);
   g.addColorStop(0, `rgba(255,120,190,${0.30*glow*bloom})`);
   g.addColorStop(1, 'rgba(0,0,0,0)');
   ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 360*u, 0, Math.PI*2); ctx.fill();
 
+  // rose curve
   ctx.beginPath();
   for (let i = 0; i <= 720; i++){
     const th = i / 720 * Math.PI * 2 + angle;
@@ -88,19 +108,22 @@ function frame(now){
   }
   ctx.strokeStyle = `rgba(255,170,210,${0.35*bloom})`; ctx.lineWidth = 1; ctx.stroke();
 
+  // petals: "Love you" and her name
   radii.forEach((r, ring) => {
     const dir = ring % 2 ? -1 : 1;
     for (let i = 0; i < 4; i++){
       const a = i * Math.PI/2 + ring * Math.PI/8 + angle * dir * (1 + ring*0.3);
       const rr = r * u * bloom;
       const len = (28 + ring*9) * u * bloom, wid = len * 0.5;
-      petal(rr*Math.cos(a), rr*Math.sin(a), a, len, wid, 'Love you', hues[ring], bloom);
+      const label = (i + ring) % 2 ? HER_NAME : 'Love you';
+      petal(rr*Math.cos(a), rr*Math.sin(a), a, len, wid, label, hues[ring], bloom);
     }
   });
 
+  // center and orbiting text
   ctx.fillStyle = `rgba(255,235,245,${bloom})`;
-  ctx.font = `${22*u}px Georgia, serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText('Her eyes', 0, -8*u); ctx.fillText('Her eyes', 0, 14*u);
+  ctx.font = `${24*u}px Georgia, serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(HER_NAME, 0, 0);
   ctx.save(); ctx.rotate(-angle*4);
   arcText('Neutralize \u2022 every man in sight', 48*u, 0, `${11*u}px Georgia, serif`, `rgba(210,190,255,${bloom})`);
   ctx.restore();
@@ -111,9 +134,23 @@ function frame(now){
   ctx.save(); ctx.rotate(-angle*1.5);
   arcText('You are my angel (are my angel)', 352*u, 0.9, `${15*u}px Georgia, serif`, `rgba(255,215,230,${bloom})`);
   ctx.restore();
-  if (t > 5) arcText('Come from way above', 372*u, 0, `${17*u}px Georgia, serif`, `rgba(255,225,190,${Math.min(1,(t-5))})`);
+  if (t > 9) arcText('Come from way above', 372*u, 0, `${17*u}px Georgia, serif`, `rgba(255,225,190,${Math.min(1,(t-9))})`);
 
   ctx.restore();
+
+  // typed message at the bottom
+  if (t > TYPE_AT){
+    let chars = Math.floor((t - TYPE_AT) * 16);
+    ctx.font = '20px Georgia, serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = 'rgba(255,225,238,0.95)';
+    MESSAGE.forEach((line, i) => {
+      const shown = line.slice(0, Math.max(0, chars));
+      chars -= line.length;
+      ctx.fillText(shown, W/2, H - 120 + i*30);
+    });
+  }
+
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
